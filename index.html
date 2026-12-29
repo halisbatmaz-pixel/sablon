@@ -14,12 +14,11 @@
   .bar { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 14px; background: #f9fafb; padding: 10px; border-radius: 8px; border: 1px solid #d1d5db; align-items: center; }
   .btn { padding: 8px 14px; border: none; border-radius: 6px; color: #fff; font-weight: 600; cursor: pointer; font-size: 13px; touch-action: manipulation; }
   .b-save { background: #1a5f4c; }
-  .b-wa { background: #25D366; }
+  .b-share { background: #25D366; }
   .b-print { background: #374151; }
   .b-del { background: #dc2626; padding: 4px 9px; }
   .b-add { background: #1a5f4c; padding: 4px 9px; }
   .b-add-big { background: #1a5f4c; padding: 8px 16px; font-size: 14px; margin-top: 10px; }
-  .phone { padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; width: 170px; font-size: 13px; background: #e5e7eb; font-weight: 700; }
   .fmt-sel { padding: 8px 10px; border: 1px solid #d1d5db; border-radius: 6px; font-size: 13px; background: #fff; font-weight: 600; color: #1f2937; }
   .wrap { overflow-x: auto; }
   table { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -50,10 +49,9 @@
       <option value="txt">Metin (.txt)</option>
     </select>
     <button type="button" id="btnKaydet" class="btn b-save">💾 Kaydet</button>
-    <input type="tel" id="waNo" class="phone" value="05459044743" readonly="">
-    <button type="button" id="btnWa" class="btn b-wa">📲 WhatsApp'a Gönder</button>
+    <button type="button" id="btnPaylas" class="btn b-share">📤 Dosya Paylaş (WhatsApp vb.)</button>
     <button type="button" id="btnYazdir" class="btn b-print">🖨️ Yazdır</button>
-    <button type="button" id="btnChromeAc" class="btn b-wa" style="background:#1a73e8;">🌐 Tarayıcıda Aç (Chrome)</button>
+    <button type="button" id="btnChromeAc" class="btn" style="background:#1a73e8;">🌐 Tarayıcıda Aç (Chrome)</button>
   </div>
   <div class="wrap">
     <table>
@@ -71,7 +69,7 @@
       <tfoot>
         <tr>
           <td colspan="3" style="text-align:right;">TOPLAM:</td>
-          <td id="top" style="text-align:center;">5</td>
+          <td id="top" style="text-align:center;">3</td>
           <td colspan="2"></td>
         </tr>
       </tfoot>
@@ -80,9 +78,9 @@
   <div class="no-print">
     <button type="button" id="btnSatirEkle" class="btn b-add-big">+ Satır Ekle</button>
   </div>
-  <div class="msg no-print" id="sablonDurum" style="color: rgb(6, 95, 70);"></div>
+  <div class="msg no-print" id="sablonDurum" style="color: rgb(6, 95, 70);">✅ Seçilen konuma kaydedildi: index (1).html (1 satır).</div>
 </div>
-<script id="gomuluVeri" type="application/json">{"logo":"data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2250%22 r=%2246%22 fill=%22%231a5f4c%22/><circle cx=%2250%22 cy=%2250%22 r=%2240%22 fill=%22none%22 stroke=%22%23c59b27%22 stroke-width=%223%22/><text x=%2250%22 y=%2256%22 font-family=%22Arial%22 font-size=%2216%22 font-weight=%22bold%22 fill=%22white%22 text-anchor=%22middle%22>D%C4%B0B</text></svg>","satirlar":[{"tarih":"","personel":"","mahalle":"","sayi":"5","sonuc":""}]}</script>
+<script id="gomuluVeri" type="application/json">{"logo":"data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2250%22 r=%2246%22 fill=%22%231a5f4c%22/><circle cx=%2250%22 cy=%2250%22 r=%2240%22 fill=%22none%22 stroke=%22%23c59b27%22 stroke-width=%223%22/><text x=%2250%22 y=%2256%22 font-family=%22Arial%22 font-size=%2216%22 font-weight=%22bold%22 fill=%22white%22 text-anchor=%22middle%22>D%C4%B0B</text></svg>","satirlar":[{"tarih":"2026-12-29","personel":"Halis Batmaz","mahalle":"Ömürlü","sayi":"3","sonuc":"Jslshsş"}]}</script>
 <script>
 (function() {
   const SABLON_KEY = "sablon_6284_seminer_kayit";
@@ -103,9 +101,9 @@
 
   try {
     const k = localStorage.getItem(SABLON_KEY);
-    if (k) {
+    if (k !== null) {
       const parsedK = JSON.parse(k);
-      if (parsedK && Array.isArray(parsedK.satirlar) && parsedK.satirlar.length > 0) veri = parsedK;
+      if (parsedK && Array.isArray(parsedK.satirlar)) veri = parsedK;
     }
   } catch (e) {}
 
@@ -138,7 +136,7 @@
     if (topEl) topEl.textContent = t;
   }
 
-  function ekle(v, ref) {
+  function ekle(v, ref, sessiz) {
     v = v || {};
     ref = ref || null;
     const tb = document.getElementById("tb");
@@ -220,16 +218,21 @@
       tb.appendChild(tr);
     }
     hesapla();
-    sablonDurumYaz("➕ Yeni satır eklendi (Toplam satır: " + tb.rows.length + ").", false);
+    if (!sessiz) {
+      sablonDurumYaz("➕ Yeni satır eklendi (Toplam satır: " + tb.rows.length + ").", false);
+    }
   }
 
   function sil(b) {
     const tb = document.getElementById("tb");
     const tr = b && b.closest ? b.closest("tr") : null;
-    if (tb && tr && tb.rows.length > 1) {
+    if (tb && tr) {
       tr.remove();
       hesapla();
-      sablonDurumYaz("➖ Satır silindi.", false);
+      try {
+        localStorage.setItem(SABLON_KEY, JSON.stringify(topla()));
+      } catch (e) {}
+      sablonDurumYaz("➖ Satır silindi (Kalan satır: " + tb.rows.length + ").", false);
     }
   }
 
@@ -271,6 +274,16 @@
     return { logo: logoEl ? logoEl.src : "", satirlar: satirlar };
   }
 
+  function dosyaBilgisiHazirla(yeni) {
+    const selEl = document.getElementById("dosyaTuru");
+    const tur = (selEl && selEl.value === "txt") ? "txt" : "html";
+    const dosyaAdi = (tur === "html") ? "sablon.html" : "sablon.txt";
+    const icerik = (tur === "html") ? doluSablonHtmlOlustur(yeni) : sablonVerisiniTxtMetnineCevir(yeni);
+    const mime = (tur === "html") ? "text/html;charset=utf-8" : "text/plain;charset=utf-8";
+    const dosyaObj = new File([icerik], dosyaAdi, { type: mime });
+    return { tur, dosyaAdi, icerik, mime, dosyaObj };
+  }
+
   async function kaydet() {
     const yeni = topla();
     bellekYedek = yeni;
@@ -278,42 +291,21 @@
       localStorage.setItem(SABLON_KEY, JSON.stringify(yeni));
     } catch (e) {}
 
-    const selEl = document.getElementById("dosyaTuru");
-    const tur = (selEl && selEl.value === "txt") ? "txt" : "html";
-    const varsayilanAd = (tur === "html") ? "sablon_kayitli" : "sablon_verisi";
-
-    const adYanit = prompt("Kaydedilecek dosya adını yazın:", varsayilanAd);
-    if (adYanit === null) {
-      sablonDurumYaz("ℹ️ Dosya kaydetme iptal edildi.", false);
-      return;
-    }
-
-    let tabanAd = String(adYanit).trim()
-      .replace(/\.(html|htm|txt)$/i, "")
-      .replace(/[^a-zA-Z0-9ğüşöçıİĞÜŞÖÇ _-]+/g, "_")
-      .trim()
-      .replace(/\s+/g, "_");
-    if (!tabanAd) tabanAd = varsayilanAd;
-
-    const uzanti = (tur === "html") ? ".html" : ".txt";
-    const dosyaAdi = tabanAd + uzanti;
-    const icerik = (tur === "html") ? doluSablonHtmlOlustur(yeni) : sablonVerisiniTxtMetnineCevir(yeni);
-    const mime = (tur === "html") ? "text/html;charset=utf-8" : "text/plain;charset=utf-8";
-    const dosyaObj = new File([icerik], dosyaAdi, { type: mime });
+    const bilgi = dosyaBilgisiHazirla(yeni);
 
     if (window.showSaveFilePicker) {
       try {
         const pickerOpts = {
-          suggestedName: dosyaAdi,
-          types: (tur === "html")
+          suggestedName: bilgi.dosyaAdi,
+          types: (bilgi.tur === "html")
             ? [{ description: "HTML Dosyası", accept: { "text/html": [".html"] } }]
             : [{ description: "Metin Dosyası", accept: { "text/plain": [".txt"] } }]
         };
         const handle = await window.showSaveFilePicker(pickerOpts);
         const writable = await handle.createWritable();
-        await writable.write(icerik);
+        await writable.write(bilgi.icerik);
         await writable.close();
-        sablonDurumYaz("✅ Seçilen konuma kaydedildi: " + (handle.name || dosyaAdi) + " (" + yeni.satirlar.length + " satır).", false);
+        sablonDurumYaz("✅ Seçilen konuma kaydedildi: " + (handle.name || bilgi.dosyaAdi) + " (" + yeni.satirlar.length + " satır).", false);
         return;
       } catch (err) {
         if (err && err.name === "AbortError") {
@@ -323,27 +315,11 @@
       }
     }
 
-    if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [dosyaObj] }))) {
-      try {
-        await navigator.share({
-          files: [dosyaObj],
-          title: dosyaAdi
-        });
-        sablonDurumYaz("✅ Paylaş / Dosyalara Kaydet menüsü açıldı: " + dosyaAdi, false);
-        return;
-      } catch (shareErr) {
-        if (shareErr && shareErr.name === "AbortError") {
-          sablonDurumYaz("ℹ️ Kaydetme işlemi iptal edildi.", false);
-          return;
-        }
-      }
-    }
-
-    const blob = new Blob([icerik], { type: mime });
+    const blob = new Blob([bilgi.icerik], { type: bilgi.mime });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = dosyaAdi;
+    a.download = bilgi.dosyaAdi;
     document.body.appendChild(a);
     a.click();
     setTimeout(function () {
@@ -351,7 +327,47 @@
       URL.revokeObjectURL(url);
     }, 500);
 
-    sablonDurumYaz("⬇️ İndirme tetiklendi: " + dosyaAdi + " (Tarayıcı İndirilenler / Dosyalarım klasörünü kontrol edin).", false);
+    sablonDurumYaz("⬇️ İndirme tetiklendi: " + bilgi.dosyaAdi + " (Tarayıcı İndirilenler / Dosyalarım klasörünü kontrol edin).", false);
+  }
+
+  async function paylas() {
+    const yeni = topla();
+    bellekYedek = yeni;
+    try {
+      localStorage.setItem(SABLON_KEY, JSON.stringify(yeni));
+    } catch (e) {}
+
+    const bilgi = dosyaBilgisiHazirla(yeni);
+
+    if (navigator.share && (!navigator.canShare || navigator.canShare({ files: [bilgi.dosyaObj] }))) {
+      try {
+        await navigator.share({
+          files: [bilgi.dosyaObj],
+          title: bilgi.dosyaAdi
+        });
+        sablonDurumYaz("✅ Paylaş menüsü açıldı: " + bilgi.dosyaAdi, false);
+        return;
+      } catch (shareErr) {
+        if (shareErr && shareErr.name === "AbortError") {
+          sablonDurumYaz("ℹ️ Paylaşım iptal edildi.", false);
+          return;
+        }
+      }
+    }
+
+    // Paylaşım API'si desteklenmiyorsa (örn. masaüstü tarayıcı) doğrudan indir
+    const blob = new Blob([bilgi.icerik], { type: bilgi.mime });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = bilgi.dosyaAdi;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () {
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }, 500);
+    sablonDurumYaz("ℹ️ Bu tarayıcı doğrudan dosya paylaşımını desteklemiyor. Dosya indirildi: " + bilgi.dosyaAdi, true);
   }
 
   function sablonVerisiniTxtMetnineCevir(d) {
@@ -381,31 +397,6 @@
     return lines.join("\n");
   }
 
-  function csvKacis(val) {
-    const s = String(val === undefined || val === null ? "" : val).replace(/"/g, '""');
-    return '"' + s + '"';
-  }
-
-  function sablonVerisiniCsvCevir(d) {
-    let toplam = 0;
-    const rows = [
-      ["TARIH", "PERSONEL ADI SOYADI", "MAHALLE ADI", "YAPILAN ETKINLIK (SAYISAL VERI)", "SONUC"].map(csvKacis).join(";")
-    ];
-    (d.satirlar || []).forEach(function(s) {
-      const n = parseFloat(s.sayi);
-      if (!isNaN(n)) toplam += n;
-      rows.push([
-        s.tarih || "",
-        s.personel || "",
-        s.mahalle || "",
-        s.sayi || "0",
-        s.sonuc || ""
-      ].map(csvKacis).join(";"));
-    });
-    rows.push(["", "", "TOPLAM", String(toplam), ""].map(csvKacis).join(";"));
-    return "\uFEFF" + rows.join("\n");
-  }
-
   function doluSablonHtmlOlustur(d) {
     const gJson = JSON.stringify(d).replace(/</g, "\u003c");
     const sTagOpen = "<scr" + "ipt id=\"gomuluVeri\" type=\"application/json\">";
@@ -416,99 +407,12 @@
     );
   }
 
-  function seciliDosyayiOlustur(d) {
-    const selEl = document.getElementById("dosyaTuru");
-    const tur = selEl ? selEl.value : "txt";
-
-    if (tur === "csv") {
-      return {
-        file: new File([sablonVerisiniCsvCevir(d)], "sablon_verisi.csv", { type: "text/csv;charset=utf-8" }),
-        content: sablonVerisiniCsvCevir(d),
-        name: "sablon_verisi.csv",
-        mime: "text/csv;charset=utf-8"
-      };
-    }
-    if (tur === "json") {
-      const jsonTxt = JSON.stringify(d, null, 2);
-      return {
-        file: new File([jsonTxt], "sablon_verisi.json", { type: "application/json;charset=utf-8" }),
-        content: jsonTxt,
-        name: "sablon_verisi.json",
-        mime: "application/json;charset=utf-8"
-      };
-    }
-    if (tur === "html") {
-      const htmlTxt = doluSablonHtmlOlustur(d);
-      return {
-        file: new File([htmlTxt], "sablon.html", { type: "text/html;charset=utf-8" }),
-        content: htmlTxt,
-        name: "sablon.html",
-        mime: "text/html;charset=utf-8"
-      };
-    }
-    const plainTxt = sablonVerisiniTxtMetnineCevir(d);
-    return {
-      file: new File([plainTxt], "sablon_verisi.txt", { type: "text/plain;charset=utf-8" }),
-      content: plainTxt,
-      name: "sablon_verisi.txt",
-      mime: "text/plain;charset=utf-8"
-    };
-  }
-
-  function dosyayiCihazaIndir(paket) {
-    const blob = new Blob([paket.content], { type: paket.mime });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = paket.name;
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(function() {
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }, 250);
-  }
-
-  let sonIndirmeZamani = 0;
-
-  function sablonHtmlDosyasiIndir(icerik) {
-    const simdi = Date.now();
-    if (simdi - sonIndirmeZamani < 1500) return;
-    sonIndirmeZamani = simdi;
-
-    const blob = new Blob([icerik], { type: "application/octet-stream" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = "sablon.html";
-    document.body.appendChild(a);
-    a.click();
-    setTimeout(function () {
-      document.body.removeChild(a);
-      URL.revokeObjectURL(url);
-    }, 1500);
-  }
-
-  function whatsAppGonder() {
-    const d = topla();
-    bellekYedek = d;
-    try { localStorage.setItem(SABLON_KEY, JSON.stringify(d)); } catch (e) {}
-
-    const telefonEl = document.getElementById("waNo");
-    const telefon = (telefonEl ? telefonEl.value : "").replace(/\D/g, "");
-    const ulkeTelefonu = telefon.startsWith("0") ? "90" + telefon.slice(1) : telefon;
-    const sohbetUrl = "https://wa.me/" + ulkeTelefonu;
-
-    sablonDurumYaz("✅ WhatsApp sohbeti açılıyor...", false);
-    window.location.href = sohbetUrl;
-  }
-
   const bSave = document.getElementById("btnKaydet");
-  const bWa = document.getElementById("btnWa");
+  const bShare = document.getElementById("btnPaylas");
   const bPrint = document.getElementById("btnYazdir");
   const bAdd = document.getElementById("btnSatirEkle");
-
   const bChrome = document.getElementById("btnChromeAc");
+
   function tarayicidaChromeAc() {
     const mevcutUrl = window.location.href || "";
     try {
@@ -533,16 +437,18 @@
 
     sablonDurumYaz("ℹ️ Yerel dosyalarda (file://) Chrome'u doğrudan açmak için dosyayı Dosyalarım'dan açarken Chrome'u seçin.", false);
   }
+
   if (bChrome) bChrome.addEventListener("click", tarayicidaChromeAc);
   if (bSave) bSave.addEventListener("click", kaydet);
-  if (bWa) bWa.addEventListener("click", whatsAppGonder);
+  if (bShare) bShare.addEventListener("click", paylas);
   if (bPrint) bPrint.addEventListener("click", function() { window.print(); });
   if (bAdd) bAdd.addEventListener("click", function() { ekle(); });
 
   const tbEl = document.getElementById("tb");
   if (tbEl) tbEl.innerHTML = "";
-  const baslangicSatirlar = (veri && Array.isArray(veri.satirlar) && veri.satirlar.length > 0) ? veri.satirlar : [{}];
-  baslangicSatirlar.forEach(function(s) { ekle(s); });
+  const baslangicSatirlar = (veri && Array.isArray(veri.satirlar)) ? veri.satirlar : [{}];
+  baslangicSatirlar.forEach(function(s) { ekle(s, null, true); });
+  hesapla();
   sablonDurumYaz("", false);
 })();
 </script>
