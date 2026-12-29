@@ -1,6 +1,5 @@
 <!DOCTYPE html>
-<html lang="tr">
-<head>
+<html lang="tr"><head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Mazıdağı Müftülüğü - 6284 Seminer Bildirim Şablonu</title>
@@ -38,7 +37,7 @@
 <body>
 <div class="card">
   <div class="hdr">
-    <img id="sLogo" src="data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2250%22 r=%2246%22 fill=%22%231a5f4c%22/><circle cx=%2250%22 cy=%2250%22 r=%2240%22 fill=%22none%22 stroke=%22%23c59b27%22 stroke-width=%223%22/><text x=%2250%22 y=%2256%22 font-family=%22Arial%22 font-size=%2216%22 font-weight=%22bold%22 fill=%22white%22 text-anchor=%22middle%22>D%C4%B0B</text></svg>" alt="Logo">
+    <img id="sLogo" src="data:image/svg+xml;utf8,&lt;svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22&gt;&lt;circle cx=%2250%22 cy=%2250%22 r=%2246%22 fill=%22%231a5f4c%22/&gt;&lt;circle cx=%2250%22 cy=%2250%22 r=%2240%22 fill=%22none%22 stroke=%22%23c59b27%22 stroke-width=%223%22/&gt;&lt;text x=%2250%22 y=%2256%22 font-family=%22Arial%22 font-size=%2216%22 font-weight=%22bold%22 fill=%22white%22 text-anchor=%22middle%22&gt;D%C4%B0B&lt;/text&gt;&lt;/svg&gt;" alt="Logo">
     <div>
       <h1>MAZIDAĞI İLÇE MÜFTÜLÜĞÜ</h1>
       <h2>KONU: KADINA YÖNELİK ŞİDDET</h2>
@@ -51,7 +50,7 @@
       <option value="txt">Metin (.txt)</option>
     </select>
     <button type="button" id="btnKaydet" class="btn b-save">💾 Kaydet</button>
-    <input type="tel" id="waNo" class="phone" value="05459044743" readonly>
+    <input type="tel" id="waNo" class="phone" value="05459044743" readonly="">
     <button type="button" id="btnWa" class="btn b-wa">📲 WhatsApp'a Gönder</button>
     <button type="button" id="btnYazdir" class="btn b-print">🖨️ Yazdır</button>
     <button type="button" id="btnChromeAc" class="btn b-wa" style="background:#1a73e8;">🌐 Tarayıcıda Aç (Chrome)</button>
@@ -68,11 +67,11 @@
           <th class="no-print">İŞLEM</th>
         </tr>
       </thead>
-      <tbody id="tb"></tbody>
+      <tbody id="tb"><tr><td><input type="date"></td><td><input type="text" placeholder="Adı Soyadı"></td><td><input type="text" placeholder="Mahalle Adı"></td><td><input type="number" min="0" placeholder="0" style="text-align: center;"></td><td><input type="text" placeholder="Sonuç"></td><td class="act no-print"><button type="button" class="btn b-add">+</button> <button type="button" class="btn b-del">-</button></td></tr></tbody>
       <tfoot>
         <tr>
           <td colspan="3" style="text-align:right;">TOPLAM:</td>
-          <td id="top" style="text-align:center;">0</td>
+          <td id="top" style="text-align:center;">5</td>
           <td colspan="2"></td>
         </tr>
       </tfoot>
@@ -81,9 +80,9 @@
   <div class="no-print">
     <button type="button" id="btnSatirEkle" class="btn b-add-big">+ Satır Ekle</button>
   </div>
-  <div class="msg no-print" id="sablonDurum"></div>
+  <div class="msg no-print" id="sablonDurum" style="color: rgb(6, 95, 70);"></div>
 </div>
-<script id="gomuluVeri" type="application/json">{"logo":"data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2250%22 r=%2246%22 fill=%22%231a5f4c%22/><circle cx=%2250%22 cy=%2250%22 r=%2240%22 fill=%22none%22 stroke=%22%23c59b27%22 stroke-width=%223%22/><text x=%2250%22 y=%2256%22 font-family=%22Arial%22 font-size=%2216%22 font-weight=%22bold%22 fill=%22white%22 text-anchor=%22middle%22>D%C4%B0B</text></svg>","satirlar":[{"tarih":"2026-12-28","personel":"Halis Batmaz","mahalle":"Karşıyaka","sayi":"5","sonuc":"Hvkckgckhvlj"}]}</script>
+<script id="gomuluVeri" type="application/json">{"logo":"data:image/svg+xml;utf8,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><circle cx=%2250%22 cy=%2250%22 r=%2246%22 fill=%22%231a5f4c%22/><circle cx=%2250%22 cy=%2250%22 r=%2240%22 fill=%22none%22 stroke=%22%23c59b27%22 stroke-width=%223%22/><text x=%2250%22 y=%2256%22 font-family=%22Arial%22 font-size=%2216%22 font-weight=%22bold%22 fill=%22white%22 text-anchor=%22middle%22>D%C4%B0B</text></svg>","satirlar":[{"tarih":"","personel":"","mahalle":"","sayi":"5","sonuc":""}]}</script>
 <script>
 (function() {
   const SABLON_KEY = "sablon_6284_seminer_kayit";
@@ -547,5 +546,5 @@
   sablonDurumYaz("", false);
 })();
 </script>
-</body>
-</html>
+
+</body></html>
