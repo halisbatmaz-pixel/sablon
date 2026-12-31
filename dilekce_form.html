@@ -1,0 +1,1385 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Müftülük Personel Dilekçe Formu Oluşturucu</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- SheetJS (Birincil CDN: 0.18.5, yedek olarak 0.20.3 yüklenir) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <!-- JSZip (Excel içindeki gömülü personel fotoğraflarını okumak için) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+    <!-- Google Fonts: Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* Arayüz yazı tipi */
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background-color: #f1f5f9;
+            color: #1e293b;
+        }
+
+        /* A4 Resmi Dilekçe Kağıdı */
+        .a4-page {
+            font-family: 'Times New Roman', Times, serif;
+            background-color: #ffffff;
+            color: #000000;
+            width: 210mm;
+            min-height: 297mm;
+            padding: 12mm 16mm 12mm 16mm;
+            margin: 0 auto;
+            box-shadow: 0 10px 30px -5px rgba(15, 23, 42, 0.15);
+            border-radius: 4px;
+            box-sizing: border-box;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+        }
+
+        /* Düzenlenebilir form alanları */
+        .editable-field {
+            background: transparent;
+            border: 1px dashed transparent;
+            border-radius: 2px;
+            padding: 1px 4px;
+            width: 100%;
+            font-family: inherit;
+            font-size: inherit;
+            color: inherit;
+            line-height: inherit;
+            transition: background-color 0.15s, border-color 0.15s;
+            outline: none;
+        }
+        .editable-field:hover {
+            background-color: #f8fafc;
+            border-color: #cbd5e1;
+        }
+        .editable-field:focus {
+            background-color: #eff6ff;
+            border-color: #3b82f6;
+        }
+
+        .editable-textarea {
+            resize: none;
+            overflow: hidden;
+            min-height: 170px;
+            text-align: justify;
+            line-height: 1.5;
+            white-space: pre-wrap;
+        }
+
+        /* Mobil / tablet yatay kaydırma alanı */
+        .preview-scroll-wrapper {
+            overflow-x: auto;
+            padding: 14px 6px 32px 6px;
+            -webkit-overflow-scrolling: touch;
+        }
+
+        /* Üst personel bilgi tablosu */
+        .info-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 11pt;
+            line-height: 1.32;
+        }
+        .info-table td {
+            padding: 2px 0;
+            vertical-align: top;
+        }
+        .info-label {
+            width: 225px;
+            font-weight: normal;
+            white-space: nowrap;
+        }
+        .info-colon {
+            width: 16px;
+            text-align: center;
+        }
+
+        /* Tek Sayfa A4 Yazdırma Kuralları */
+        @page {
+            size: A4 portrait;
+            margin: 12mm 16mm;
+        }
+        @media print {
+            body {
+                background: #ffffff !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .preview-scroll-wrapper {
+                overflow: visible !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .a4-page {
+                width: 100% !important;
+                min-height: auto !important;
+                height: auto !important;
+                margin: 0 !important;
+                padding: 0 !important;
+                box-shadow: none !important;
+                border-radius: 0 !important;
+                page-break-after: avoid;
+                page-break-inside: avoid;
+            }
+            .editable-field,
+            .editable-field:hover,
+            .editable-field:focus {
+                border: none !important;
+                background: transparent !important;
+                padding-left: 0 !important;
+                padding-right: 0 !important;
+            }
+            select.editable-field {
+                -webkit-appearance: none !important;
+                -moz-appearance: none !important;
+                appearance: none !important;
+                background-image: none !important;
+            }
+            .editable-textarea {
+                overflow: visible !important;
+            }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Sağ Alt Bildirim Kutusu -->
+    <div id="toast-container" class="no-print fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full px-4 pointer-events-none"></div>
+
+    <!-- ÜST KONTROL PANELİ (Yazdırmada Gizlenir) -->
+    <header class="no-print bg-white border-b border-slate-200 shadow-sm sticky top-0 z-40">
+        <div class="max-w-7xl mx-auto px-3 sm:px-4 py-2.5 flex flex-col gap-2.5">
+
+            <!-- 1. SATIR: En Solda Geniş Arama | Ortada Kompakt İlçe Kutusu | Sağda Formu Temizle, Excel Yükle, Listeyi Temizle ve Sayaç -->
+            <div class="flex flex-wrap lg:flex-nowrap items-center gap-2">
+
+                <!-- SOL: Geniş Personel Arama -->
+                <div class="relative flex-1 min-w-[280px] w-full lg:w-auto">
+                    <label for="search-input" class="sr-only">Personel Ara</label>
+                    <div class="relative flex items-center">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-emerald-700 absolute left-3 pointer-events-none" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                        </svg>
+                        <input
+                            id="search-input"
+                            type="text"
+                            autocomplete="off"
+                            placeholder="Adı Soyadı, T.C. Kimlik No, Sicil No, Görev Yeri veya Ünvan ile ara..."
+                            class="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 pl-9 pr-14 py-2 text-sm outline-none transition"
+                        />
+                        <button type="button" onclick="clearSearch()" class="absolute right-2.5 text-xs text-slate-500 hover:text-slate-800 font-medium px-1 py-0.5">
+                            Temizle
+                        </button>
+                    </div>
+                    <!-- Anlık Açılır Öneri Listesi -->
+                    <div id="search-results" class="hidden absolute left-0 right-0 top-full mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-64 overflow-y-auto z-50 divide-y divide-slate-100"></div>
+                </div>
+
+                <!-- ORTA: Kompakt İlçe Kutusu (Boşken başlıkta "İlçeniz MÜFTÜLÜĞÜNE" görünür) -->
+                <div class="flex items-center gap-1.5 flex-[0_0_150px]">
+                    <input
+                        id="district-input"
+                        type="text"
+                        value=""
+                        placeholder="İlçe (ör. MAZIDAĞI)"
+                        title="İlçe adı girilmezse 'İlçeniz MÜFTÜLÜĞÜNE' görünür"
+                        oninput="onDistrictChange()"
+                        class="w-full rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 px-3 py-2 text-xs sm:text-sm font-semibold text-center outline-none transition"
+                    />
+                </div>
+
+                <!-- SAĞ: Formu Temizle, Excel Yükle, Listeyi Temizle ve Sayaç Rozeti -->
+                <div class="flex items-center gap-1.5 flex-[0_0_auto] flex-wrap sm:flex-nowrap">
+                    <button type="button" onclick="resetFormFields()" title="Seçili Kişinin Form Alanlarını Temizle" class="inline-flex items-center gap-1 bg-slate-100 hover:bg-slate-200 text-slate-700 border border-slate-300 font-semibold px-2.5 py-2 rounded-xl text-xs transition whitespace-nowrap">
+                        Formu Temizle
+                    </button>
+
+                    <input type="file" id="excelFileInput" accept=".xlsx,.xls,.csv" class="hidden" />
+
+                    <button type="button" onclick="document.getElementById('excelFileInput').click()" class="inline-flex items-center gap-1.5 bg-emerald-700 hover:bg-emerald-800 active:scale-95 text-white font-semibold px-3 py-2 rounded-xl text-xs sm:text-sm shadow-sm transition whitespace-nowrap">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+                        </svg>
+                        Excel Yükle
+                    </button>
+
+                    <button type="button" onclick="clearPersonnelList()" title="Yüklü Personel Listesini Temizle" class="inline-flex items-center gap-1 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-medium px-2.5 py-2 rounded-xl text-xs transition whitespace-nowrap">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                        </svg>
+                        Listeyi Temizle
+                    </button>
+
+                    <span id="personnel-badge" class="inline-flex items-center bg-emerald-50 text-emerald-800 border border-emerald-200 px-2.5 py-2 rounded-xl text-xs font-semibold whitespace-nowrap">
+                        <span id="personnel-count">0</span>&nbsp;kişi
+                    </span>
+                </div>
+            </div>
+
+            <!-- 2. SATIR: Şablon Yönetimi ve A4 Yazdır -->
+            <div class="flex flex-col lg:flex-row items-stretch lg:items-center gap-2 pt-2 border-t border-slate-100">
+                <div class="flex items-center gap-2 flex-1 flex-wrap sm:flex-nowrap">
+                    <select id="template-select" onchange="applySelectedTemplate()" class="flex-1 min-w-[190px] rounded-xl border border-slate-300 bg-slate-50 focus:bg-white focus:border-emerald-600 px-3 py-1.5 text-xs sm:text-sm outline-none transition"></select>
+                    <input id="new-template-name" type="text" placeholder="Yeni şablon adı..." class="w-36 sm:w-44 rounded-xl border border-slate-300 px-3 py-1.5 text-xs sm:text-sm outline-none focus:border-emerald-600" />
+                    <button type="button" onclick="saveCurrentAsTemplate()" class="bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold px-3 py-2 rounded-xl transition whitespace-nowrap">
+                        Yeni Şablon
+                    </button>
+                    <button type="button" onclick="updateSelectedTemplate()" class="bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold px-3 py-2 rounded-xl transition whitespace-nowrap">
+                        Kaydet
+                    </button>
+                    <button type="button" onclick="deleteSelectedTemplate()" class="bg-rose-50 hover:bg-rose-100 text-rose-700 text-xs font-semibold px-3 py-2 rounded-xl transition whitespace-nowrap">
+                        Sil
+                    </button>
+                    <button type="button" onclick="restoreDefaultTemplates()" title="8 Hazır Müftülük Şablonunu Geri Yükle" class="bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-semibold px-3 py-2 rounded-xl transition whitespace-nowrap">
+                        Hazır Şablonlar
+                    </button>
+                </div>
+                <button type="button" onclick="window.print()" class="inline-flex items-center justify-center gap-1.5 bg-blue-700 hover:bg-blue-800 active:scale-95 text-white font-semibold px-5 py-2 rounded-xl text-sm shadow-sm transition whitespace-nowrap shrink-0">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z" />
+                    </svg>
+                    A4 Yazdır
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- DİLEKÇE A4 SAYFA ALANI -->
+    <main class="flex-1 w-full">
+        <div class="preview-scroll-wrapper">
+            <article class="a4-page" id="dilekce-paper">
+                <!-- Üst Bölüm -->
+                <div>
+                    <!-- 1. Resmi Personel Bilgi Tablosu ve Sağ Üst Fotoğraf Alanı -->
+                    <div class="flex items-start justify-between gap-4">
+                    <table class="info-table flex-1">
+                        <tr>
+                            <td class="info-label">HİZMET SINIFI</td>
+                            <td class="info-colon">:</td>
+                            <td><input id="f-hizmetsinifi" type="text" class="editable-field" placeholder="..................." /></td>
+                        </tr>
+                        <tr>
+                            <td class="info-label">T.C. KİMLİK NO</td>
+                            <td class="info-colon">:</td>
+                            <td><input id="f-tc" type="text" class="editable-field" placeholder="..................." /></td>
+                        </tr>
+                        <tr>
+                            <td class="info-label">ADI VE SOYADI</td>
+                            <td class="info-colon">:</td>
+                            <td><input id="f-adsoyad" type="text" class="editable-field" placeholder="..................." oninput="syncSignatureName()" /></td>
+                        </tr>
+                        <tr>
+                            <td class="info-label">GÖREV YERİ</td>
+                            <td class="info-colon">:</td>
+                            <td><input id="f-gorevyeri" type="text" class="editable-field" placeholder="..................." /></td>
+                        </tr>
+                        <tr>
+                            <td class="info-label">ÜNVANI</td>
+                            <td class="info-colon">:</td>
+                            <td><input id="f-unvani" type="text" class="editable-field" placeholder="..................." /></td>
+                        </tr>
+                        <tr>
+                            <td class="info-label">ÖĞRENİM DURUMU</td>
+                            <td class="info-colon">:</td>
+                            <td>
+                                <select id="f-ogrenim" class="editable-field cursor-pointer">
+                                    <option value="">...................</option>
+                                    <option value="Ortaöğretim">Ortaöğretim</option>
+                                    <option value="Ön Lisans">Ön Lisans</option>
+                                    <option value="Lisans">Lisans</option>
+                                    <option value="Yüksek Lisans">Yüksek Lisans</option>
+                                    <option value="Doktora">Doktora</option>
+                                </select>
+                            </td>
+                        </tr>
+                        <tr>
+                            <td class="info-label">GÖREVE BAŞLAMA TARİHİ</td>
+                            <td class="info-colon">:</td>
+                            <td><input id="f-baslama" type="text" class="editable-field" placeholder=".../.../...." /></td>
+                        </tr>
+                        <tr>
+                            <td class="info-label">MEMLEKETİ</td>
+                            <td class="info-colon">:</td>
+                            <td><input id="f-memleket" type="text" class="editable-field" placeholder="..................." /></td>
+                        </tr>
+                        <tr>
+                            <td class="info-label">DOĞUM YERİ VE TARİHİ</td>
+                            <td class="info-colon">:</td>
+                            <td><input id="f-dogum" type="text" class="editable-field" placeholder="..................." /></td>
+                        </tr>
+                        <tr>
+                            <td class="info-label">BABA ADI</td>
+                            <td class="info-colon">:</td>
+                            <td><input id="f-baba" type="text" class="editable-field" placeholder="..................." /></td>
+                        </tr>
+                        <tr>
+                            <td class="info-label">KURUM SİCİL NO</td>
+                            <td class="info-colon">:</td>
+                            <td><input id="f-sicil" type="text" class="editable-field" placeholder="..................." /></td>
+                        </tr>
+                        <tr>
+                            <td class="info-label">KONUNUN ÖZÜ</td>
+                            <td class="info-colon">:</td>
+                            <td><input id="f-konu" type="text" class="editable-field font-medium" value="Sürekli Görev Yolluğu Talebimdir." /></td>
+                        </tr>
+                    </table>
+
+                    <!-- Sağ Üst Personel Fotoğraf Alanı -->
+                    <div id="f-photo-box" class="no-print shrink-0 w-[28mm] h-[36mm] border border-slate-300 rounded-sm overflow-hidden bg-slate-50 flex items-center justify-center text-center text-[10px] text-slate-400 select-none mt-0.5">
+                        <img id="f-photo" alt="Personel Fotoğrafı" class="hidden w-full h-full object-cover" />
+                        <span id="f-photo-placeholder" class="px-1 leading-tight">Fotoğraf<br>Yok</span>
+                    </div>
+                    </div>
+
+                    <!-- 2. Bağımsız Müftülüğüne Başlığı -->
+                    <div class="mt-8 mb-5 text-center">
+                        <input
+                            id="f-baslik"
+                            type="text"
+                            value="İlçeniz MÜFTÜLÜĞÜNE"
+                            class="editable-field text-center font-bold tracking-wide"
+                            style="font-size: 13pt;"
+                        />
+                    </div>
+
+                    <!-- 3. Manuel Düzenlenebilir Dilekçe Metni -->
+                    <div style="font-size: 11.2pt;">
+                        <textarea
+                            id="f-metin"
+                            class="editable-field editable-textarea"
+                            oninput="autoResizeTextarea(this)"
+                        ></textarea>
+                    </div>
+                </div>
+
+                <!-- Alt Bölüm: Tarih/İmza (Sağ) ve GSM/Adres (Sol) -->
+                <div class="mt-10">
+                    <div class="flex justify-end mb-10 pr-2" style="font-size: 11.2pt;">
+                        <div class="w-64 text-center">
+                            <input id="f-tarih" type="text" class="editable-field text-center mb-1" />
+                            <input id="f-imza-isim" type="text" class="editable-field text-center" placeholder="Adı Soyadı - İmza" />
+                        </div>
+                    </div>
+
+                    <div class="flex items-center gap-2 pb-1.5" style="font-size: 11pt;">
+                        <span class="font-bold underline whitespace-nowrap">GSM :</span>
+                        <input
+                            id="f-gsm"
+                            type="text"
+                            class="editable-field"
+                            placeholder="05XX XXX XX XX"
+                        />
+                    </div>
+
+                    <div class="flex items-start gap-2 pt-1" style="font-size: 11pt;">
+                        <span class="font-bold underline whitespace-nowrap pt-0.5">ADRES :</span>
+                        <textarea
+                            id="f-adres"
+                            rows="2"
+                            class="editable-field"
+                            style="resize: none; overflow: hidden; line-height: 1.4;"
+                            oninput="autoResizeTextarea(this)"
+                            placeholder="................................................................................"
+                        ></textarea>
+                    </div>
+                </div>
+            </article>
+        </div>
+    </main>
+
+    <!-- Özel Onay Penceresi -->
+    <div id="confirm-modal" class="no-print hidden fixed inset-0 z-50 bg-slate-900/50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-5">
+            <h3 id="confirm-title" class="text-base font-bold text-slate-800 mb-2">Emin misiniz?</h3>
+            <p id="confirm-message" class="text-sm text-slate-600 mb-5"></p>
+            <div class="flex justify-end gap-2">
+                <button type="button" onclick="closeConfirmModal()" class="px-4 py-2 rounded-xl text-sm font-medium bg-slate-100 hover:bg-slate-200 text-slate-700 transition">Vazgeç</button>
+                <button type="button" id="confirm-ok-btn" class="px-4 py-2 rounded-xl text-sm font-semibold bg-rose-600 hover:bg-rose-700 text-white transition">Evet</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* =========================================================================
+           1. SABİTLER VE 8 HAZIR ŞABLON (Gömülü personel verisi YOKTUR)
+           ========================================================================= */
+        const STORAGE_KEY_PERSONNEL = 'muftuluk_personel_listesi_v7';
+        const STORAGE_KEY_TEMPLATES = 'muftuluk_dilekce_sablonlari_v7';
+        const STORAGE_KEY_DISTRICT = 'muftuluk_ilce_adi_v7';
+
+        const DEFAULT_TEMPLATES = [
+            {
+                id: 'tpl-umre-ziyareti',
+                name: 'Umre Ziyareti Talebimdir',
+                subject: 'Umre Ziyareti Talebimdir.',
+                header: '{ILCE} MÜFTÜLÜĞÜNE',
+                body: `        İlçeniz Müftülüğü [CAMI_ADI] Cami [GOREV_HAL] olarak görev yapmaktayım ......../....../....... ile ...../...../...... tarihleri arasında ......... (......) iş günü yıllık iznnimi Umre ziyareti amacıyla Suudi Arabistanda geçirmek istiyorum.
+
+        İzin süresince görev yerimde yürütülecek iş ve işlemler için gerekli tedbirler alınmış olup iznimi geçireceğim adres ve iletişim bilgilerim aşağıda sunulmuştur. Gereğini saygılarımla arz ederim.`
+            },
+            {
+                id: 'tpl-surekli-yolluk',
+                name: 'Sürekli Görev Yolluğu Talebimdir',
+                subject: 'Sürekli Görev Yolluğu Talebimdir.',
+                header: '{ILCE} MÜFTÜLÜĞÜNE',
+                body: `        {ILCE} Müftülüğü {CAMI_ADI} Cami {GOREV_HAL} olarak görev yapmakta iken ............................ Müftülüğü'ne ...................... olarak naklen atanmış/görevlendirilmiş bulunmaktayım.
+
+        Harcırah Kanunu ve ilgili mevzuat hükümleri uyarınca hak ettiğim sürekli görev yolluğunun, yasal süresi içerisinde hesaplanarak tarafıma ödenmesini saygılarımla arz ve talep ederim.`
+            },
+            {
+                id: 'tpl-gecici-yolluk',
+                name: 'Geçici Görev Yolluğu Talebimdir',
+                subject: 'Geçici Görev Yolluğu Talebimdir.',
+                header: '{ILCE} MÜFTÜLÜĞÜNE',
+                body: `        {ILCE} Müftülüğü {CAMI_ADI} Cami {GOREV_HAL} olarak görev yapmaktayım. Makamca verilen geçici görevlendirme kapsamında ....../....../2026 - ....../....../2026 tarihleri arasında ............................ görevini yerine getirdim / getireceğim.
+
+        6245 sayılı Harcırah Kanunu gereğince hak ettiğim geçici görev yolluğu ve gündeliklerimin tarafıma ödenmesini saygılarımla arz ve talep ederim.`
+            },
+            {
+                id: 'tpl-diploma-intibaki',
+                name: 'Diploma İntibakı Talebimdir',
+                subject: 'Diploma İntibakı Talebimdir.',
+                header: '{ILCE} MÜFTÜLÜĞÜNE',
+                body: `        {ILCE} Müftülüğü {CAMI_ADI} Cami {GOREV_HAL} olarak görev yapmaktayım. Öğrenim durumumda meydana gelen değişiklik nedeniyle ekte sunduğum mezuniyet belgem/diplomam uyarınca kadro, derece/kademe ve mali/özlük haklarımın intibakının yapılmasını arz ederim.
+
+        Gereğini saygılarımla arz ve talep ederim.
+
+        EK: Diploma / Mezuniyet Belgesi`
+            },
+            {
+                id: 'tpl-yillik-izin',
+                name: 'Yıllık İzin Talebimdir',
+                subject: 'Yıllık İzin Talebimdir.',
+                header: '{ILCE} MÜFTÜLÜĞÜNE',
+                body: `        {ILCE} Müftülüğü {CAMI_ADI} Cami {GOREV_HAL} olarak görev yapmaktayım. 657 sayılı Devlet Memurları Kanunu uyarınca ....../....../2026 tarihinden itibaren ...... (......) iş günü yıllık izne ayrılmak istiyorum.
+
+        İzin süresince görev yerimde yürütülecek iş ve işlemler için gerekli tedbirler alınmış olup iznimi geçireceğim adres ve iletişim bilgilerim aşağıda sunulmuştur. Gereğini saygılarımla arz ederim.`
+            },
+            {
+                id: 'tpl-haftalik-izin',
+                name: 'Haftalık İzin Günü Belirleme',
+                subject: 'Haftalık İzin Günü Belirleme Talebimdir.',
+                header: '{ILCE} MÜFTÜLÜĞÜNE',
+                body: `        {ILCE} Müftülüğü {CAMI_ADI} Cami {GOREV_HAL} olarak görev yapmaktayım. Cami/kurum hizmetlerinin aksatılmaması ve cemaat/öğrenci durumunun gözetilmesi kaydıyla haftalık izin günümün her haftanın ...................... günü olarak belirlenmesini talep ediyorum.
+
+        Gereğini saygılarımla arz ve talep ederim.`
+            },
+            {
+                id: 'tpl-askerlik',
+                name: 'Askerlik İşlemleri / Terhis',
+                subject: 'Askerlik İşlemleri / Terhis Bildirimidir.',
+                header: '{ILCE} MÜFTÜLÜĞÜNE',
+                body: `        {ILCE} Müftülüğü {CAMI_ADI} Cami {GOREV_HAL} olarak görev yapmaktayım. Askere sevk/celp dönemim nedeniyle ....../....../2026 tarihinden itibaren askerlik hizmeti süresince aylıksız izinli sayılmak istiyorum.
+
+        Askerlik terhis belgemin ve göreve başlama talebimin terhisim sonrasında sunulacağı hususunu bilgilerinize saygılarımla arz ederim.
+
+        EK: Askerlik Sevk / Terhis Belgesi`
+            },
+            {
+                id: 'tpl-gorevden-ayrilma',
+                name: 'Görevden Ayrılma Bildirimi',
+                subject: 'Görevden Ayrılma Bildirimidir.',
+                header: '{ILCE} MÜFTÜLÜĞÜNE',
+                body: `        {ILCE} Müftülüğü {CAMI_ADI} Cami {GOREV_HAL} olarak yürütmekte olduğum görevimden, ilgili makam onayı / nakil / istifa / emeklilik işlemi gereğince ....../....../2026 tarihi itibarıyla ayrılmış bulunmaktayım.
+
+        Demirbaş, evrak ve görev devir-teslim işlemlerim tamamlanmış olup bilgilerinize saygılarımla arz ederim.`
+            },
+            {
+                id: 'tpl-goreve-baslama',
+                name: 'Göreve Başlama Bildirimi',
+                subject: 'Göreve Başlama Bildirimidir.',
+                header: '{ILCE} MÜFTÜLÜĞÜNE',
+                body: `        Diyanet İşleri Başkanlığının  ........... tarihli ve sayılı onayı ile ilçeniz {CAMI_ADI} Cami {GOREV_HAL} olarak naklen atandım. ....../....../2026 tarihi itibarıyla görevime başlamak istiyorum.
+
+        Gereğini saygılarımla arz ederim.`
+            }
+        ];
+
+        let personnelList = [];
+        let templates = [];
+        let currentPersonnel = null;
+
+        /* =========================================================================
+           2. BAŞLATMA VE DEPOLAMA (localStorage)
+           ========================================================================= */
+        window.addEventListener('DOMContentLoaded', () => {
+            loadInitialData();
+            setTodayDate();
+            bindEvents();
+        });
+
+        function loadInitialData() {
+            const savedDistrict = localStorage.getItem(STORAGE_KEY_DISTRICT);
+            document.getElementById('district-input').value = savedDistrict ? savedDistrict.trim() : '';
+
+            try {
+                const rawP = localStorage.getItem(STORAGE_KEY_PERSONNEL);
+                const parsedP = rawP ? JSON.parse(rawP) : [];
+                personnelList = Array.isArray(parsedP) ? parsedP : [];
+            } catch (e) {
+                personnelList = [];
+            }
+            updatePersonnelBadge();
+
+            try {
+                const rawT = localStorage.getItem(STORAGE_KEY_TEMPLATES);
+                const parsedT = rawT ? JSON.parse(rawT) : null;
+                templates = (Array.isArray(parsedT) && parsedT.length > 0)
+                    ? parsedT
+                    : DEFAULT_TEMPLATES.map(t => ({ ...t }));
+            } catch (e) {
+                templates = DEFAULT_TEMPLATES.map(t => ({ ...t }));
+            }
+            saveTemplates();
+            renderTemplateDropdown();
+            applySelectedTemplate(false);
+        }
+
+        function savePersonnel() {
+            try {
+                localStorage.setItem(STORAGE_KEY_PERSONNEL, JSON.stringify(personnelList));
+            } catch (err) {
+                const lightList = personnelList.map(({ photo, ...rest }) => rest);
+                try {
+                    localStorage.setItem(STORAGE_KEY_PERSONNEL, JSON.stringify(lightList));
+                    showToast('Fotoğraflar boyut nedeniyle yalnızca bu oturumda tutuldu.', 'info');
+                } catch (_) {
+                    showToast('Personel listesi tarayıcı hafızasına kaydedilemedi.', 'error');
+                }
+            }
+            updatePersonnelBadge();
+        }
+
+        function saveTemplates() {
+            localStorage.setItem(STORAGE_KEY_TEMPLATES, JSON.stringify(templates));
+        }
+
+        function updatePersonnelBadge() {
+            document.getElementById('personnel-count').textContent = personnelList.length;
+        }
+
+        function setTodayDate() {
+            const now = new Date();
+            const d = String(now.getDate()).padStart(2, '0');
+            const m = String(now.getMonth() + 1).padStart(2, '0');
+            const y = now.getFullYear();
+            document.getElementById('f-tarih').value = `${d}/${m}/${y}`;
+        }
+
+        function bindEvents() {
+            const fileInput = document.getElementById('excelFileInput');
+            if (fileInput) {
+                fileInput.addEventListener('change', handleExcelUpload);
+            }
+
+            const searchInput = document.getElementById('search-input');
+            if (searchInput) {
+                searchInput.addEventListener('input', (e) => renderSearchResults(e.target.value));
+                searchInput.addEventListener('focus', (e) => renderSearchResults(e.target.value));
+            }
+
+            document.addEventListener('click', (e) => {
+                const wrapper = document.getElementById('search-input')?.closest('.relative');
+                const resultsBox = document.getElementById('search-results');
+                if (resultsBox && wrapper && !wrapper.contains(e.target) && !resultsBox.contains(e.target)) {
+                    resultsBox.classList.add('hidden');
+                }
+            });
+        }
+
+        /* =========================================================================
+           3. METİN, BAĞIMSIZ BAŞLIK, HİZMET SINIFI VE ŞABLON YER TUTUCU İŞLEMLERİ
+           ========================================================================= */
+        function normalizeSearch(str) {
+            if (str === null || str === undefined) return '';
+            return String(str)
+                .toLocaleLowerCase('tr-TR')
+                .replace(/ğ/g, 'g')
+                .replace(/ü/g, 'u')
+                .replace(/ş/g, 's')
+                .replace(/ı/g, 'i')
+                .replace(/ö/g, 'o')
+                .replace(/ç/g, 'c')
+                .replace(/[^\w\s]/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        function cleanCellValue(val) {
+            if (val === null || val === undefined) return '';
+            return String(val).trim();
+        }
+
+        function toTurkishTitleCase(str) {
+            if (!str) return '';
+            return String(str)
+                .toLocaleLowerCase('tr-TR')
+                .split(/\s+/)
+                .filter(Boolean)
+                .map(w => w.charAt(0).toLocaleUpperCase('tr-TR') + w.slice(1))
+                .join(' ');
+        }
+
+        function escapeRegExp(str) {
+            return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        }
+
+        function formatServiceClass(raw) {
+            if (!raw) return '';
+            const t = normalizeSearch(raw);
+            if (t.includes('din hizmetleri')) return 'D.H';
+            if (t.includes('genel idare')) return 'G.İ.H';
+            if (t.includes('yardimci hizmetler')) return 'Y.H';
+            if (t.includes('teknik hizmetler')) return 'T.H';
+            if (t.includes('saglik hizmetleri')) return 'S.H';
+            if (t.includes('egitim') && t.includes('ogretim')) return 'E.Ö.H';
+            return String(raw).trim();
+        }
+
+        function cleanMosqueName(gorevYeri) {
+            if (!gorevYeri) return '...........';
+            let s = String(gorevYeri).trim();
+            s = s.replace(/\bmahallesi\b/gi, ' ');
+            s = s.replace(/\bmh\.?\b/gi, ' ');
+            s = s.replace(/\bmah\.?\b/gi, ' ');
+            s = s.replace(/\bcamii\b/gi, ' ');
+            s = s.replace(/\bcamisi\b/gi, ' ');
+            s = s.replace(/\bcami\b/gi, ' ');
+            s = s.replace(/\bc\.\s*$/i, ' ');
+            s = s.replace(/\bc\s*$/i, ' ');
+            s = s.replace(/[.,/\\-]+/g, ' ');
+            s = s.replace(/\s+/g, ' ').trim();
+            if (!s) return '...........';
+            return toTurkishTitleCase(s);
+        }
+
+        function formatDutyWithSuffix(unvan) {
+            if (!unvan) return '...........';
+            const t = normalizeSearch(unvan);
+            if (t.includes('imam') && t.includes('hatip')) return 'İmam Hatibi';
+            if (t.includes('muezzin')) return 'Müezzin Kayyımı';
+            if (t.includes('vaize')) return 'Vaizesi';
+            if (t.includes('vaiz')) return 'Vaizi';
+            if (t.includes('kur') && t.includes('ogretici')) return "Kur'an Kursu Öğreticisi";
+            if (t.includes('vhki') || t.includes('veri hazirlama')) return 'V.H.K.İ.';
+            if (t.includes('sef')) return 'Şefi';
+            if (t.includes('memur')) return 'Memuru';
+            if (t.includes('hizmetli')) return 'Hizmetlisi';
+            if (t.includes('sofor')) return 'Şoförü';
+            if (t.includes('murakip')) return 'Murakıbı';
+            if (t.includes('muftu')) return 'Müftüsü';
+            return toTurkishTitleCase(unvan);
+        }
+
+        /* İlçe kutusu boşsa "İlçeniz", doluysa girilen ilçe adını döndürür */
+        function getDistrictText() {
+            const raw = document.getElementById('district-input').value.trim();
+            return raw ? raw : 'İlçeniz';
+        }
+
+        /* Başlık satırı için ön ek: boşsa "İlçeniz", doluysa BÜYÜK HARFLE ilçe adı */
+        function getDistrictHeaderPrefix() {
+            const raw = document.getElementById('district-input').value.trim();
+            return raw ? raw.toLocaleUpperCase('tr-TR') : 'İlçeniz';
+        }
+
+        /* Bağımsız başlığı (... MÜFTÜLÜĞÜNE) günceller; dilekçe metnindeki normal kelimelere asla dokunmaz */
+        function onDistrictChange() {
+            const rawInput = document.getElementById('district-input').value.trim();
+            localStorage.setItem(STORAGE_KEY_DISTRICT, rawInput);
+            document.getElementById('f-baslik').value = `${getDistrictHeaderPrefix()} MÜFTÜLÜĞÜNE`;
+        }
+
+        function getFormattedToday() {
+            const t = document.getElementById('f-tarih');
+            if (t && t.value.trim()) return t.value.trim();
+            const now = new Date();
+            return `${String(now.getDate()).padStart(2, '0')}/${String(now.getMonth() + 1).padStart(2, '0')}/${now.getFullYear()}`;
+        }
+
+        function renderTemplateText(text, person) {
+            if (!text) return '';
+            const hasPerson = Boolean(person && (person.adSoyad || person.tc || person.gorevYeri || person.unvani || person.gorevi));
+            const p = person || {};
+            const camiVal = hasPerson ? cleanMosqueName(p.gorevYeri) : '[CAMI_ADI]';
+            const gorevVal = hasPerson ? formatDutyWithSuffix(p.unvani || p.gorevi) : '[GOREV_HAL]';
+            let out = String(text)
+                .replace(/(\{CAMI_ADI\}|\[CAMI_ADI\])\s+(\{GOREV_HAL\}|\[GOREV_HAL\])/gi, '$1 Cami $2');
+            return out
+                .replace(/\{ILCE\}/g, getDistrictText())
+                .replace(/\{CAMI_ADI\}|\[CAMI_ADI\]/gi, camiVal)
+                .replace(/\{GOREV_HAL\}|\[GOREV_HAL\]/gi, gorevVal)
+                .replace(/\{AD_SOYAD\}/g, p.adSoyad || '...........')
+                .replace(/\{UNVAN\}/g, p.unvani || '...........')
+                .replace(/\{GOREV_YERI\}/g, p.gorevYeri || '...........')
+                .replace(/\{TC\}/g, p.tc || '...........')
+                .replace(/\{SICIL\}/g, p.sicilNo || '...........')
+                .replace(/\{GSM\}/g, p.gsm || '...........')
+                .replace(/\{ADRES\}/g, p.adres || '...........')
+                .replace(/\{TARIH\}/g, getFormattedToday());
+        }
+
+        /* Şablon kaydedilirken seçili personelin cami adı, görev hal eki veya ilçe bilgisi sabitlenmez */
+        function generalizeTemplateForSave(text) {
+            if (!text) return '';
+            let out = String(text);
+
+            // Bozuk nokta-virgül kalıntılarını (ör. ....,..) temizle
+            out = out.replace(/\.{2,}\s*,\s*\.{2,}/g, '...........');
+
+            const districtTrimmed = document.getElementById('district-input').value.trim();
+            const districtCandidates = new Set([
+                'İlçeniz',
+                'İLÇENİZ',
+                'ilçeniz'
+            ]);
+            if (districtTrimmed) {
+                [
+                    districtTrimmed,
+                    districtTrimmed.toLocaleUpperCase('tr-TR'),
+                    toTurkishTitleCase(districtTrimmed),
+                    districtTrimmed.toLocaleLowerCase('tr-TR')
+                ].forEach(v => {
+                    if (v) districtCandidates.add(v);
+                });
+            }
+
+            districtCandidates.forEach(v => {
+                out = out.replace(new RegExp(escapeRegExp(v), 'g'), '{ILCE}');
+            });
+
+            if (currentPersonnel) {
+                const mosqueClean = cleanMosqueName(currentPersonnel.gorevYeri);
+                const mosqueRaw = cleanCellValue(currentPersonnel.gorevYeri);
+                const dutyHal = formatDutyWithSuffix(currentPersonnel.unvani || currentPersonnel.gorevi);
+
+                if (mosqueClean && mosqueClean !== '...........') {
+                    out = out.replace(new RegExp(escapeRegExp(mosqueClean), 'gi'), '{CAMI_ADI}');
+                }
+                if (mosqueRaw && mosqueRaw.length > 2) {
+                    out = out.replace(new RegExp(escapeRegExp(mosqueRaw), 'gi'), '{CAMI_ADI}');
+                }
+                if (dutyHal && dutyHal !== '...........') {
+                    out = out.replace(new RegExp(escapeRegExp(dutyHal), 'gi'), '{GOREV_HAL}');
+                }
+            }
+
+            // Köşeli parantez yer tutucuları ({CAMI_ADI}, {GOREV_HAL}) standart forma çevir
+            out = out.replace(/\[CAMI_ADI\]/gi, '{CAMI_ADI}');
+            out = out.replace(/\[GOREV_HAL\]/gi, '{GOREV_HAL}');
+
+            // Seçili personel olmasa bile "Müftülüğü <cami> <görev/unvan>" yapısını dinamik yer tutuculara çevir
+            out = out.replace(
+                /(\{ILCE\}|[A-ZÇĞİÖŞÜa-zçğıöşü]+)\s+Müftülüğü\s+(.+?)\s+(İmam Hatibi|İmam Hatip|Müezzin Kayyımı|Müezzin Kayyım|Kur'an Kursu Öğreticisi|Vaizi|Vaizesi|Memuru|Hizmetlisi|Şoförü|Şefi|\.{3,})(?=\s|[.,;:]|$)/gi,
+                (_match, _ilce, _cami, _gorev) => `{ILCE} Müftülüğü {CAMI_ADI} Cami {GOREV_HAL}`
+            );
+
+            // Ardışık tekrarlayan {CAMI_ADI} veya {GOREV_HAL} yer tutucularını sadeleştir
+            out = out.replace(/(\{CAMI_ADI\}\s*){2,}/g, '{CAMI_ADI} ');
+            out = out.replace(/(\{GOREV_HAL\}\s*){2,}/g, '{GOREV_HAL} ');
+
+            return out;
+        }
+
+        function parseEducationLevel(text) {
+            if (!text) return '';
+            const t = normalizeSearch(text);
+            if (t.includes('doktora')) return 'Doktora';
+            if (t.includes('yuksek lisans')) return 'Yüksek Lisans';
+            if (t.includes('lisans tamamlama')) return 'Lisans';
+
+            const hasOnLisans = t.includes('on lisans') || t.includes('onlisans') || t.includes('yuksek okul') || t.includes('myo');
+            const withoutOnLisans = t.replace(/on\s*lisans/g, '').replace(/onlisans/g, '');
+
+            if (withoutOnLisans.includes('lisans') || withoutOnLisans.includes('universite') || withoutOnLisans.includes('fakulte')) {
+                return 'Lisans';
+            }
+            if (hasOnLisans) return 'Ön Lisans';
+            if (t.includes('lise') || t.includes('ortaogretim') || t.includes('imam hatip')) return 'Ortaöğretim';
+            return '';
+        }
+
+        /* =========================================================================
+           4. EXCEL / CSV YÜKLEME MOTORU (Yedek CDN + İlk 15 Satır Başlık Tespiti)
+           ========================================================================= */
+        function ensureXLSXLoaded() {
+            return new Promise((resolve, reject) => {
+                if (typeof window.XLSX !== 'undefined') {
+                    return resolve(window.XLSX);
+                }
+                showToast('Excel kütüphanesi yedek sunucudan yükleniyor...', 'info');
+                const script = document.createElement('script');
+                script.src = 'https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js';
+                script.async = true;
+                script.onload = () => {
+                    if (typeof window.XLSX !== 'undefined') {
+                        resolve(window.XLSX);
+                    } else {
+                        reject(new Error('Yedek kütüphane yüklendi ancak XLSX başlatılamadı.'));
+                    }
+                };
+                script.onerror = () => reject(new Error('SheetJS kütüphanesi yüklenemedi. İnternet bağlantınızı kontrol edin.'));
+                document.head.appendChild(script);
+            });
+        }
+
+        function findHeaderRowIndex(matrix) {
+            const keywords = ['ad', 'soyad', 'tc', 'kimlik', 'sicil'];
+            let bestIdx = 0;
+            let bestScore = -1;
+            const limit = Math.min(matrix.length, 15);
+            for (let i = 0; i < limit; i++) {
+                const row = matrix[i];
+                if (!Array.isArray(row)) continue;
+                let matched = new Set();
+                for (const cell of row) {
+                    const norm = normalizeSearch(cell);
+                    if (!norm) continue;
+                    for (const kw of keywords) {
+                        if (norm.includes(kw)) matched.add(kw);
+                    }
+                }
+                if (matched.size >= 2 && matched.size > bestScore) {
+                    bestScore = matched.size;
+                    bestIdx = i;
+                }
+            }
+            return bestIdx;
+        }
+
+        function getColValue(headers, row, candidates) {
+            const normHeaders = headers.map(h => normalizeSearch(h));
+            for (const c of candidates) {
+                const target = normalizeSearch(c);
+                const idx = normHeaders.findIndex(h => h === target);
+                if (idx !== -1 && cleanCellValue(row[idx]) !== '') {
+                    return cleanCellValue(row[idx]);
+                }
+            }
+            for (const c of candidates) {
+                const target = normalizeSearch(c);
+                const idx = normHeaders.findIndex(h => h.includes(target));
+                if (idx !== -1 && cleanCellValue(row[idx]) !== '') {
+                    return cleanCellValue(row[idx]);
+                }
+            }
+            return '';
+        }
+
+        function ensureJSZipLoaded() {
+            return new Promise((resolve) => {
+                if (typeof window.JSZip !== 'undefined') return resolve(window.JSZip);
+                const script = document.createElement('script');
+                script.src = 'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js';
+                script.async = true;
+                script.onload = () => resolve(window.JSZip || null);
+                script.onerror = () => resolve(null);
+                document.head.appendChild(script);
+            });
+        }
+
+        async function extractExcelImagesByRow(arrayBuffer) {
+            const mapByRow = new Map();
+            const JSZipLib = await ensureJSZipLoaded();
+            if (!JSZipLib) return mapByRow;
+
+            try {
+                const zip = await JSZipLib.loadAsync(arrayBuffer);
+                const drawingFiles = Object.keys(zip.files).filter(p => /^xl\/drawings\/drawing\d+\.xml$/i.test(p));
+                const parser = new DOMParser();
+
+                const mimeFromPath = (p) => {
+                    const lower = p.toLowerCase();
+                    if (lower.endsWith('.png')) return 'image/png';
+                    if (lower.endsWith('.webp')) return 'image/webp';
+                    if (lower.endsWith('.gif')) return 'image/gif';
+                    return 'image/jpeg';
+                };
+
+                for (const drawingPath of drawingFiles) {
+                    const relsPath = drawingPath.replace('xl/drawings/', 'xl/drawings/_rels/') + '.rels';
+                    const drawingXml = await zip.file(drawingPath)?.async('text');
+                    const relsXml = await zip.file(relsPath)?.async('text');
+                    if (!drawingXml || !relsXml) continue;
+
+                    const relsDoc = parser.parseFromString(relsXml, 'application/xml');
+                    const rIdToTarget = new Map();
+                    relsDoc.querySelectorAll('Relationship').forEach(rel => {
+                        const id = rel.getAttribute('Id');
+                        const target = rel.getAttribute('Target');
+                        if (id && target) {
+                            const normalized = target.replace(/^(\.\.\/)+/, 'xl/');
+                            rIdToTarget.set(id, normalized);
+                        }
+                    });
+
+                    const drawingDoc = parser.parseFromString(drawingXml, 'application/xml');
+                    const allEls = drawingDoc.getElementsByTagName('*');
+                    const anchors = [];
+                    for (const el of allEls) {
+                        if (el.localName === 'twoCellAnchor' || el.localName === 'oneCellAnchor') {
+                            anchors.push(el);
+                        }
+                    }
+
+                    for (const anchor of anchors) {
+                        let rowIdx = null;
+                        let rEmbed = null;
+
+                        for (const el of anchor.getElementsByTagName('*')) {
+                            if (el.localName === 'from') {
+                                for (const child of el.children) {
+                                    if (child.localName === 'row') rowIdx = Number(child.textContent);
+                                }
+                            }
+                            if (el.localName === 'blip') {
+                                for (const attr of el.attributes) {
+                                    if (attr.localName === 'embed') rEmbed = attr.value;
+                                }
+                            }
+                        }
+
+                        if (rowIdx === null || !rEmbed) continue;
+                        const mediaPath = rIdToTarget.get(rEmbed);
+                        const fileObj = mediaPath ? zip.file(mediaPath) : null;
+                        if (!fileObj) continue;
+
+                        const base64 = await fileObj.async('base64');
+                        mapByRow.set(rowIdx, `data:${mimeFromPath(mediaPath)};base64,${base64}`);
+                    }
+                }
+            } catch (imgErr) {
+                console.warn('Excel resimleri okunamadı:', imgErr);
+            }
+            return mapByRow;
+        }
+
+        async function handleExcelUpload(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+
+            try {
+                await ensureXLSXLoaded();
+            } catch (libErr) {
+                showToast(libErr.message, 'error');
+                event.target.value = '';
+                return;
+            }
+
+            const reader = new FileReader();
+            reader.onload = async function (e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, {
+                        type: 'array',
+                        cellDates: false,
+                        raw: false
+                    });
+
+                    const sheetName = workbook.SheetNames.find(n => normalizeSearch(n) === 'rapor') || workbook.SheetNames[0];
+                    const worksheet = workbook.Sheets[sheetName];
+                    const matrix = XLSX.utils.sheet_to_json(worksheet, {
+                        header: 1,
+                        defval: ''
+                    });
+
+                    if (!matrix || matrix.length < 2) {
+                        showToast('Excel dosyasında yeterli veri satırı bulunamadı.', 'error');
+                        return;
+                    }
+
+                    const headerIdx = findHeaderRowIndex(matrix);
+                    const headers = matrix[headerIdx].map(h => cleanCellValue(h));
+                    const imageMap = await extractExcelImagesByRow(e.target.result);
+                    const dataRows = matrix.slice(headerIdx + 1);
+
+                    const mapped = [];
+                    for (let rOffset = 0; rOffset < dataRows.length; rOffset++) {
+                        const row = dataRows[rOffset];
+                        const excelRowIndex = headerIdx + 1 + rOffset;
+                        if (!Array.isArray(row)) continue;
+
+                        const tc = getColValue(headers, row, ['tc kimlik', 't.c. kimlik no', 'tc no', 'kimlik no', 'tc']);
+                        const adSoyad = getColValue(headers, row, ['adı soyadı', 'ad soyad', 'adı ve soyadı', 'personel adı', 'ad']);
+
+                        if (!tc && !adSoyad) continue;
+
+                        const rawSinif = getColValue(headers, row, ['hizmet sınıfı', 'sınıfı', 'sınıf']);
+                        const unvan = getColValue(headers, row, ['ünvan', 'unvan', 'ünvanı']);
+                        const gorev = getColValue(headers, row, ['görevi', 'görevlendirme ünvanı']) || unvan;
+                        const gorevYeri = getColValue(headers, row, ['görev yeri', 'görevlendirme görev yeri', 'birim']);
+                        const rawOgrenim = getColValue(headers, row, ['öğrenim durumu-okul-fakülte-bölüm', 'öğrenim durumu', 'öğrenim', 'eğitim']);
+
+                        const diyaneteGiris = getColValue(headers, row, [
+                            'diyanete giriş tarihi',
+                            'diyanete ilk başlama tarihi',
+                            'ilk memuriyete başlama tarihi'
+                        ]);
+                        const bulunduguBaslama = getColValue(headers, row, ['bulunduğu yere başlama tarihi']);
+                        const goreveBaslama = diyaneteGiris || bulunduguBaslama;
+
+                        const nufusIlce = getColValue(headers, row, ['nüfusa kayıtlı olduğu ilçe']);
+                        const nufusIl = getColValue(headers, row, ['nüfusa kayıtlı olduğu il']);
+                        let memleket = getColValue(headers, row, ['memleket']);
+                        if (nufusIlce && nufusIl && nufusIlce !== nufusIl) {
+                            memleket = `${nufusIlce} / ${nufusIl}`;
+                        } else if (nufusIlce || nufusIl) {
+                            memleket = nufusIlce || nufusIl;
+                        }
+
+                        const dogumYeri = getColValue(headers, row, ['doğum yeri']);
+                        const dogumYeriIl = getColValue(headers, row, ['doğum yeri il']);
+                        const dogumTarihi = getColValue(headers, row, ['doğum tarihi']);
+                        let dogumYerParca = '';
+                        if (dogumYeri && dogumYeriIl && dogumYeri !== dogumYeriIl) {
+                            dogumYerParca = `${dogumYeri} / ${dogumYeriIl}`;
+                        } else {
+                            dogumYerParca = dogumYeri || dogumYeriIl;
+                        }
+                        const dogum = [dogumYerParca, dogumTarihi].filter(Boolean).join(' - ');
+
+                        const babaAdi = getColValue(headers, row, ['baba adı', 'baba']);
+                        const sicilNo = getColValue(headers, row, ['kurum sicil no', 'sicil no', 'sicil']);
+                        const gsm = getColValue(headers, row, ['cep telefonu', 'gsm', 'telefon']);
+                        const adres = getColValue(headers, row, ['irtibat adresi', 'adres']);
+
+                        mapped.push({
+                            hizmetSinifi: formatServiceClass(rawSinif),
+                            tc,
+                            adSoyad,
+                            gorevi: gorev,
+                            gorevYeri,
+                            unvani: unvan,
+                            ogrenim: parseEducationLevel(rawOgrenim),
+                            baslamaTarihi: goreveBaslama,
+                            memleket,
+                            dogum,
+                            babaAdi,
+                            sicilNo,
+                            gsm,
+                            adres,
+                            photo: imageMap.get(excelRowIndex) || ''
+                        });
+                    }
+
+                    if (mapped.length === 0) {
+                        showToast('Excel sütunları eşleşmedi veya geçerli personel satırı bulunamadı.', 'error');
+                        return;
+                    }
+
+                    personnelList = mapped;
+                    savePersonnel();
+                    const photoCount = mapped.filter(p => p.photo).length;
+                    showToast(`"${sheetName}" sayfasından ${mapped.length} personel (${photoCount} fotoğraf) başarıyla yüklendi.`, 'success');
+                } catch (err) {
+                    console.error('Excel okuma hatası:', err);
+                    showToast('Excel okunurken hata oluştu: ' + (err.message || 'Bilinmeyen hata'), 'error');
+                } finally {
+                    event.target.value = '';
+                }
+            };
+
+            reader.onerror = function () {
+                showToast('Dosya okuma hatası oluştu.', 'error');
+                event.target.value = '';
+            };
+
+            reader.readAsArrayBuffer(file);
+        }
+
+        /* =========================================================================
+           5. ARAMA, FORM DOLDURMA VE ŞABLON YÖNETİMİ
+           ========================================================================= */
+        function renderSearchResults(query) {
+            const resultsBox = document.getElementById('search-results');
+            const normQ = normalizeSearch(query);
+
+            if (personnelList.length === 0) {
+                resultsBox.innerHTML = `<div class="p-3 text-xs text-slate-500 text-center">Henüz Excel yüklenmedi. Sağdaki <b>Excel Yükle</b> butonundan dosyanızı seçin.</div>`;
+                resultsBox.classList.remove('hidden');
+                return;
+            }
+
+            const matches = normQ
+                ? personnelList.filter(p =>
+                    normalizeSearch(p.adSoyad).includes(normQ) ||
+                    normalizeSearch(p.tc).includes(normQ) ||
+                    normalizeSearch(p.sicilNo).includes(normQ) ||
+                    normalizeSearch(p.gorevYeri).includes(normQ) ||
+                    normalizeSearch(p.unvani).includes(normQ) ||
+                    normalizeSearch(p.gorevi).includes(normQ)
+                )
+                : personnelList.slice(0, 30);
+
+            if (matches.length === 0) {
+                resultsBox.innerHTML = `<div class="p-3 text-xs text-slate-500 text-center">"${query}" ile eşleşen personel bulunamadı.</div>`;
+                resultsBox.classList.remove('hidden');
+                return;
+            }
+
+            resultsBox.innerHTML = matches.slice(0, 50).map((p, idx) => `
+                <button type="button" data-idx="${idx}" class="w-full text-left px-3.5 py-2 hover:bg-emerald-50 transition flex items-center gap-2.5">
+                    ${p.photo ? `<img src="${p.photo}" alt="" class="w-8 h-10 object-cover rounded border border-slate-200 shrink-0" />` : `<div class="w-8 h-10 rounded border border-slate-200 bg-slate-100 shrink-0 flex items-center justify-center text-[9px] text-slate-400">Yok</div>`}
+                    <div class="flex-1 min-w-0 flex flex-col gap-0.5">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-sm font-semibold text-slate-800 truncate">${p.adSoyad || 'İsimsiz'}</span>
+                            <span class="text-[11px] text-slate-500 shrink-0">${p.tc || ''}</span>
+                        </div>
+                        <div class="text-xs text-slate-600 truncate">${p.unvani || p.gorevi || ''} ${p.gorevYeri ? '• ' + p.gorevYeri : ''}</div>
+                    </div>
+                </button>
+            `).join('');
+
+            resultsBox.querySelectorAll('button[data-idx]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const selected = matches[Number(btn.getAttribute('data-idx'))];
+                    fillFormWithPersonnel(selected);
+                    resultsBox.classList.add('hidden');
+                    document.getElementById('search-input').value = selected.adSoyad || '';
+                });
+            });
+
+            resultsBox.classList.remove('hidden');
+        }
+
+        function fillFormWithPersonnel(p) {
+            currentPersonnel = p;
+            document.getElementById('f-hizmetsinifi').value = formatServiceClass(p.hizmetSinifi || '');
+            document.getElementById('f-tc').value = p.tc || '';
+            document.getElementById('f-adsoyad').value = p.adSoyad || '';
+            document.getElementById('f-gorevyeri').value = p.gorevYeri || '';
+            document.getElementById('f-unvani').value = p.unvani || '';
+            document.getElementById('f-ogrenim').value = p.ogrenim || '';
+            document.getElementById('f-baslama').value = p.baslamaTarihi || '';
+            document.getElementById('f-memleket').value = p.memleket || '';
+            document.getElementById('f-dogum').value = p.dogum || '';
+            document.getElementById('f-baba').value = p.babaAdi || '';
+            document.getElementById('f-sicil').value = p.sicilNo || '';
+            document.getElementById('f-gsm').value = p.gsm || '';
+            document.getElementById('f-adres').value = p.adres || '';
+            updatePhotoDisplay(p.photo || '');
+            syncSignatureName();
+            applySelectedTemplate(false);
+            autoResizeTextarea(document.getElementById('f-adres'));
+            showToast(`${p.adSoyad} bilgileri forma aktarıldı.`, 'success');
+        }
+
+        function updatePhotoDisplay(photoDataUrl) {
+            const imgEl = document.getElementById('f-photo');
+            const phEl = document.getElementById('f-photo-placeholder');
+            if (!imgEl || !phEl) return;
+            if (photoDataUrl) {
+                imgEl.src = photoDataUrl;
+                imgEl.classList.remove('hidden');
+                phEl.classList.add('hidden');
+            } else {
+                imgEl.removeAttribute('src');
+                imgEl.classList.add('hidden');
+                phEl.classList.remove('hidden');
+            }
+        }
+
+        function syncSignatureName() {
+            const name = document.getElementById('f-adsoyad').value.trim();
+            document.getElementById('f-imza-isim').value = name ? `${name} - İmza` : '';
+        }
+
+        function clearSearch() {
+            document.getElementById('search-input').value = '';
+            document.getElementById('search-results').classList.add('hidden');
+        }
+
+        function clearPersonnelList() {
+            if (personnelList.length === 0) {
+                showToast('Temizlenecek kayıtlı personel listesi bulunmuyor.', 'info');
+                return;
+            }
+            openConfirmModal(
+                'Listeyi Temizle',
+                `Hafızadaki ${personnelList.length} personelin tamamını silmek istediğinize emin misiniz?`,
+                () => {
+                    personnelList = [];
+                    localStorage.removeItem(STORAGE_KEY_PERSONNEL);
+                    updatePersonnelBadge();
+                    clearSearch();
+                    showToast('Personel listesi temizlendi.', 'info');
+                }
+            );
+        }
+
+        function resetFormFields() {
+            currentPersonnel = null;
+            ['f-hizmetsinifi', 'f-tc', 'f-adsoyad', 'f-gorevyeri', 'f-unvani', 'f-ogrenim', 'f-baslama', 'f-memleket', 'f-dogum', 'f-baba', 'f-sicil', 'f-imza-isim', 'f-gsm', 'f-adres'].forEach(id => {
+                document.getElementById(id).value = '';
+            });
+            updatePhotoDisplay('');
+            clearSearch();
+            applySelectedTemplate(false);
+            autoResizeTextarea(document.getElementById('f-adres'));
+            showToast('Seçili kişinin form bilgileri temizlendi.', 'info');
+        }
+
+        function renderTemplateDropdown() {
+            const select = document.getElementById('template-select');
+            const currentVal = select.value;
+            select.innerHTML = templates.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+            if (templates.some(t => t.id === currentVal)) {
+                select.value = currentVal;
+            }
+        }
+
+        function ensurePlaceholdersInBody(tplName, bodyText) {
+            let b = String(bodyText || '');
+            const isUmre = normalizeSearch(tplName).includes('umre') || normalizeSearch(b).includes('umre');
+            if (!b.includes('{CAMI_ADI}') && !b.includes('[CAMI_ADI]') && !b.includes('{GOREV_HAL}') && !b.includes('[GOREV_HAL]')) {
+                if (isUmre) {
+                    const ilceText = getDistrictText();
+                    const prefix = `${ilceText} Müftülüğü [CAMI_ADI] Cami [GOREV_HAL] olarak görev yapmaktayım. `;
+                    b = b.trimStart().startsWith('İlçeniz') || b.trimStart().startsWith(ilceText)
+                        ? b
+                        : (b ? prefix + b.trimStart() : `${prefix}Umre ziyareti kapsamında izin talebimin kabulünü saygılarımla arz ederim.`);
+                }
+            }
+            return b;
+        }
+
+        function applySelectedTemplate(notify = true) {
+            const id = document.getElementById('template-select').value;
+            const tpl = templates.find(t => t.id === id);
+            if (!tpl) return;
+            document.getElementById('f-konu').value = renderTemplateText(tpl.subject || '', currentPersonnel);
+            document.getElementById('f-baslik').value = `${getDistrictHeaderPrefix()} MÜFTÜLÜĞÜNE`;
+            const preparedBody = ensurePlaceholdersInBody(tpl.name, tpl.body || '');
+            document.getElementById('f-metin').value = renderTemplateText(preparedBody, currentPersonnel);
+            autoResizeTextarea(document.getElementById('f-metin'));
+            if (notify) showToast(`"${tpl.name}" şablonu uygulandı.`, 'info');
+        }
+
+        function saveCurrentAsTemplate() {
+            const nameInput = document.getElementById('new-template-name');
+            const name = nameInput.value.trim();
+            if (!name) {
+                showToast('Lütfen yeni şablon için bir ad yazın.', 'error');
+                nameInput.focus();
+                return;
+            }
+            const newTpl = {
+                id: 'tpl-' + Date.now(),
+                name,
+                subject: document.getElementById('f-konu').value.trim(),
+                header: '{ILCE} MÜFTÜLÜĞÜNE',
+                body: document.getElementById('f-metin').value
+            };
+            templates.push(newTpl);
+            saveTemplates();
+            renderTemplateDropdown();
+            document.getElementById('template-select').value = newTpl.id;
+            nameInput.value = '';
+            showToast(`"${name}" şablonu dinamik yer tutucularla kaydedildi.`, 'success');
+        }
+
+        function updateSelectedTemplate() {
+            const id = document.getElementById('template-select').value;
+            const idx = templates.findIndex(t => t.id === id);
+            if (idx === -1) return;
+            templates[idx].subject = document.getElementById('f-konu').value.trim();
+            templates[idx].header = '{ILCE} MÜFTÜLÜĞÜNE';
+            templates[idx].body = document.getElementById('f-metin').value;
+            saveTemplates();
+            showToast(`"${templates[idx].name}" şablonu güncellendi.`, 'success');
+        }
+
+        function deleteSelectedTemplate() {
+            if (templates.length <= 1) {
+                showToast('En az bir şablon kalmalıdır.', 'error');
+                return;
+            }
+            const id = document.getElementById('template-select').value;
+            const tpl = templates.find(t => t.id === id);
+            if (!tpl) return;
+            openConfirmModal(
+                'Şablonu Sil',
+                `"${tpl.name}" şablonunu silmek istediğinize emin misiniz?`,
+                () => {
+                    templates = templates.filter(t => t.id !== id);
+                    saveTemplates();
+                    renderTemplateDropdown();
+                    applySelectedTemplate(false);
+                    showToast(`"${tpl.name}" şablonu silindi.`, 'info');
+                }
+            );
+        }
+
+        function restoreDefaultTemplates() {
+            openConfirmModal(
+                'Hazır Şablonları Geri Yükle',
+                '8 varsayılan müftülük şablonu geri yüklensin/güncellensin mi?',
+                () => {
+                    DEFAULT_TEMPLATES.forEach(def => {
+                        const idx = templates.findIndex(t => t.id === def.id);
+                        if (idx === -1) {
+                            templates.push({ ...def });
+                        } else {
+                            templates[idx] = { ...def };
+                        }
+                    });
+                    saveTemplates();
+                    renderTemplateDropdown();
+                    applySelectedTemplate(false);
+                    showToast('8 hazır müftülük şablonu geri yüklendi.', 'success');
+                }
+            );
+        }
+
+        function autoResizeTextarea(el) {
+            if (!el) return;
+            el.style.height = 'auto';
+            el.style.height = el.scrollHeight + 'px';
+        }
+
+        /* =========================================================================
+           6. TOAST BİLDİRİMİ VE ÖZEL ONAY PENCERESİ
+           ========================================================================= */
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const colors = {
+                success: 'bg-emerald-700 text-white',
+                error: 'bg-rose-700 text-white',
+                info: 'bg-slate-800 text-white'
+            };
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto rounded-xl shadow-lg px-4 py-3 text-xs sm:text-sm font-medium transition-opacity duration-300 ${colors[type] || colors.info}`;
+            el.textContent = message;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                setTimeout(() => el.remove(), 300);
+            }, 3500);
+        }
+
+        let confirmCallback = null;
+        function openConfirmModal(title, message, onOk) {
+            document.getElementById('confirm-title').textContent = title;
+            document.getElementById('confirm-message').textContent = message;
+            confirmCallback = onOk;
+            document.getElementById('confirm-modal').classList.remove('hidden');
+        }
+        function closeConfirmModal() {
+            document.getElementById('confirm-modal').classList.add('hidden');
+            confirmCallback = null;
+        }
+        document.getElementById('confirm-ok-btn').addEventListener('click', () => {
+            if (confirmCallback) confirmCallback();
+            closeConfirmModal();
+        });
+    </script>
+</body>
+</html>
